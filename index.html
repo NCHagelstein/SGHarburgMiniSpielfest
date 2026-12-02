@@ -39,7 +39,7 @@
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2 no-print">
-        <button id="btn-pdf-plan" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+        <button id="btn-pdf-plan" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700 transition cursor-pointer shadow-sm">
           PDF exportieren (A4)
         </button>
         <button id="btn-print" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition cursor-pointer">
@@ -91,7 +91,7 @@
       </div>
 
       <!-- Active team banner -->
-      <div id="team-banner" class="hidden rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+      <div id="team-banner" class="hidden rounded-lg bg-sky-500/10 border border-sky-500/30 px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
         <div id="team-banner-text" class="font-medium text-[var(--foreground)]"></div>
       </div>
     </section>
@@ -106,20 +106,20 @@
                 <th class="py-3 px-3 font-semibold whitespace-nowrap">Runde / Zeit</th>
                 <th class="py-3 px-3 font-semibold">
                   <div class="flex items-center gap-1.5">
-                    <span>Feld 1</span>
-                    <span class="px-1.5 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] text-xs font-medium">Amphibien</span>
+                    <span class="text-[var(--foreground)]">Feld 1</span>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-semibold">Amphibien</span>
                   </div>
                 </th>
                 <th class="py-3 px-3 font-semibold">
                   <div class="flex items-center gap-1.5">
-                    <span>Feld 2</span>
-                    <span class="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-medium">Fische</span>
+                    <span class="text-[var(--foreground)]">Feld 2</span>
+                    <span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-xs font-semibold">Fische</span>
                   </div>
                 </th>
                 <th class="py-3 px-3 font-semibold">
                   <div class="flex items-center gap-1.5">
-                    <span>Feld 3</span>
-                    <span class="px-1.5 py-0.5 rounded bg-[var(--warning)]/15 text-[var(--warning)] text-xs font-medium">Wechselnd</span>
+                    <span class="text-[var(--foreground)]">Feld 3</span>
+                    <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-semibold">Wechselnd</span>
                   </div>
                 </th>
               </tr>
@@ -286,8 +286,8 @@
 
     function badgeHtml(group) {
       return group === "Amphibien"
-        ? `<span class="inline-block px-1.5 py-0.5 rounded text-xs font-medium bg-[var(--success)]/15 text-[var(--success)]">Amphibien</span>`
-        : `<span class="inline-block px-1.5 py-0.5 rounded text-xs font-medium bg-[var(--primary)]/15 text-[var(--primary)]">Fische</span>`;
+        ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">Amphibien</span>`
+        : `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">Fische</span>`;
     }
 
     function formatTeamSpan(fullName) {
@@ -316,17 +316,29 @@
           const td = document.createElement("td");
           td.className = "py-2.5 px-3 align-top";
           const active = matchIsHighlighted(m);
+          const isAmph = m.group === "Amphibien";
           const isTeamMatch = state.team !== "all" && (m.home === state.team || m.away === state.team);
 
+          const groupAccent = isAmph
+            ? "border-l-4 border-l-emerald-600 bg-emerald-500/5"
+            : "border-l-4 border-l-sky-600 bg-sky-500/5";
+          const selectedStyle = isAmph
+            ? "rounded-lg p-2 border-2 border-emerald-600 bg-emerald-500/15 shadow-sm"
+            : "rounded-lg p-2 border-2 border-sky-600 bg-sky-500/15 shadow-sm";
+
           const cardClasses = isTeamMatch
-            ? "rounded-lg p-2 border-2 border-[var(--primary)] bg-[var(--primary)]/10"
+            ? selectedStyle
             : filtering && !active
-              ? "rounded-lg p-2 border border-transparent opacity-30"
-              : "rounded-lg p-2 border border-[var(--border)] bg-[var(--background)]/60";
+              ? "rounded-lg p-2 border border-transparent opacity-25"
+              : `rounded-lg p-2 border border-[var(--border)] ${groupAccent}`;
 
           const badge = m.field === 3 ? `<div class="mb-1">${badgeHtml(m.group)}</div>` : "";
-          const homeCls = state.team === m.home ? "font-bold text-[var(--primary)] underline" : "hover:text-[var(--primary)]";
-          const awayCls = state.team === m.away ? "font-bold text-[var(--primary)] underline" : "hover:text-[var(--primary)]";
+          const activeTextCls = isAmph
+            ? "font-bold text-emerald-700 dark:text-emerald-300 underline"
+            : "font-bold text-sky-700 dark:text-sky-300 underline";
+          const hoverTextCls = isAmph ? "hover:text-emerald-600" : "hover:text-sky-600";
+          const homeCls = state.team === m.home ? activeTextCls : hoverTextCls;
+          const awayCls = state.team === m.away ? activeTextCls : hoverTextCls;
 
           td.innerHTML = `
             <div class="${cardClasses}">
@@ -361,9 +373,10 @@
 
       filtered.forEach(t => {
         const games = TEAM_GAMES[t.name];
+        const topAccent = t.group === "Amphibien" ? "border-t-4 border-t-emerald-600" : "border-t-4 border-t-sky-600";
 
         const card = document.createElement("div");
-        card.className = "bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 print-card";
+        card.className = `bg-[var(--card)] border border-[var(--border)] ${topAccent} rounded-xl p-4 space-y-3 print-card`;
         card.innerHTML = `
           <div class="flex items-center justify-between gap-2">
             <h3 class="font-semibold text-sm text-[var(--foreground)]">${t.name}</h3>
@@ -401,12 +414,17 @@
             <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">${cTeams.length} Teams</span>
           </div>
           <div class="space-y-1.5">
-            ${cTeams.map(t => `
-              <button data-team="${t.name}" class="club-team-btn w-full text-left px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] transition flex items-center justify-between gap-2 text-xs cursor-pointer">
-                <span class="font-medium text-[var(--foreground)]">${t.name}</span>
-                ${badgeHtml(t.group)}
-              </button>
-            `).join("")}
+            ${cTeams.map(t => {
+              const leftBar = t.group === "Amphibien"
+                ? "border-l-4 border-l-emerald-600 hover:bg-emerald-500/10"
+                : "border-l-4 border-l-sky-600 hover:bg-sky-500/10";
+              return `
+                <button data-team="${t.name}" class="club-team-btn w-full text-left px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ${leftBar} transition flex items-center justify-between gap-2 text-xs cursor-pointer">
+                  <span class="font-medium text-[var(--foreground)]">${t.name}</span>
+                  ${badgeHtml(t.group)}
+                </button>
+              `;
+            }).join("")}
           </div>
         `;
         grid.appendChild(card);
