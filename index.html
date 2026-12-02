@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Turnier-Spielplan – Amphibien &amp; Fische (10:00 – 12:30 Uhr)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; padding: 0 !important; }
+      .print-card { border: 1px solid #cbd5e1 !important; background: #fff !important; box-shadow: none !important; }
+      table { page-break-inside: auto; }
+      tr { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-4">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div class="space-y-1">
+        <div class="inline-flex items-center gap-2 text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+          <span>3 Felder</span>
+          <span>•</span>
+          <span>15-Min-Takt</span>
+          <span>•</span>
+          <span>10 Min. Spielzeit</span>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight text-[var(--foreground)]">Turnier-Spielplan</h1>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          18 Mannschaften (8 Amphibien, 10 Fische) · Erster Anwurf 10:00 Uhr · Letzter Anwurf 12:30 Uhr (Ende 12:40 Uhr)
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 no-print">
+        <button id="btn-pdf-plan" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+          PDF exportieren (A4)
+        </button>
+        <button id="btn-print" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition cursor-pointer">
+          Drucken
+        </button>
+        <button id="btn-csv" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition cursor-pointer">
+          CSV
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs & Filters -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3 no-print">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex flex-wrap rounded-lg bg-[var(--secondary)] p-1 text-xs font-medium gap-0.5">
+          <button data-tab="schedule" class="tab-btn px-3 py-1.5 rounded-md bg-[var(--card)] text-[var(--foreground)] shadow-sm transition cursor-pointer">
+            Zeitplan (3 Felder)
+          </button>
+          <button data-tab="teams" class="tab-btn px-3 py-1.5 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+            Team-Übersicht
+          </button>
+          <button data-tab="clubs" class="tab-btn px-3 py-1.5 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+            Vereine
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select id="filter-group" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+            <option value="all">Alle Gruppen</option>
+            <option value="Amphibien">Nur Amphibien</option>
+            <option value="Fische">Nur Fische</option>
+          </select>
+          <select id="filter-club" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+            <option value="all">Alle Vereine</option>
+            <option value="Fischbek">Fischbek</option>
+            <option value="Buchholz">Buchholz</option>
+            <option value="HNT">HNT</option>
+            <option value="Finkenwerder">Finkenwerder</option>
+            <option value="Wilhelmsburg">Wilhelmsburg</option>
+            <option value="Harburg">Harburg</option>
+          </select>
+          <select id="filter-team" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+            <option value="all">Team hervorheben…</option>
+          </select>
+          <button id="btn-reset" class="hidden px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+            Zurücksetzen
+          </button>
+        </div>
+      </div>
+
+      <!-- Active team banner -->
+      <div id="team-banner" class="hidden rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+        <div id="team-banner-text" class="font-medium text-[var(--foreground)]"></div>
+      </div>
+    </section>
+
+    <!-- Tab 1: Schedule Table -->
+    <main id="view-schedule" class="space-y-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden print-card">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-[var(--border)] bg-[var(--secondary)] text-[var(--muted-foreground)] text-xs">
+                <th class="py-3 px-3 font-semibold whitespace-nowrap">Runde / Zeit</th>
+                <th class="py-3 px-3 font-semibold">
+                  <div class="flex items-center gap-1.5">
+                    <span>Feld 1</span>
+                    <span class="px-1.5 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] text-xs font-medium">Amphibien</span>
+                  </div>
+                </th>
+                <th class="py-3 px-3 font-semibold">
+                  <div class="flex items-center gap-1.5">
+                    <span>Feld 2</span>
+                    <span class="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-medium">Fische</span>
+                  </div>
+                </th>
+                <th class="py-3 px-3 font-semibold">
+                  <div class="flex items-center gap-1.5">
+                    <span>Feld 3</span>
+                    <span class="px-1.5 py-0.5 rounded bg-[var(--warning)]/15 text-[var(--warning)] text-xs font-medium">Wechselnd</span>
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="schedule-tbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="text-xs text-[var(--muted-foreground)] no-print">
+        Tipp: Klicke auf einen Mannschaftsnamen, um alle Spiele dieses Teams hervorzuheben.
+      </p>
+    </main>
+
+    <!-- Tab 2: Team Overview -->
+    <section id="view-teams" class="hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="teams-grid"></div>
+    </section>
+
+    <!-- Tab 3: Club Overview -->
+    <section id="view-clubs" class="hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="clubs-grid"></div>
+    </section>
+  </div>
+
+  <script>
+    const CLUB_ORDER = ["Fischbek", "Buchholz", "HNT", "Finkenwerder", "Wilhelmsburg", "Harburg"];
+
+    const TEAMS = [
+      // Gruppe Amphibien
+      { id: "A1", name: "Fischbek (Laubfrösche)",       club: "Fischbek",     animal: "Laubfrösche",     group: "Amphibien" },
+      { id: "A2", name: "Fischbek (Springfrösche)",     club: "Fischbek",     animal: "Springfrösche",   group: "Amphibien" },
+      { id: "A3", name: "Buchholz (Feuersalamander)",   club: "Buchholz",     animal: "Feuersalamander", group: "Amphibien" },
+      { id: "A4", name: "HNT (Tigersalamander)",        club: "HNT",          animal: "Tigersalamander", group: "Amphibien" },
+      { id: "A5", name: "Finkenwerder (Axolotl)",       club: "Finkenwerder", animal: "Axolotl",         group: "Amphibien" },
+      { id: "A6", name: "Wilhelmsburg (Flugfrösche)",   club: "Wilhelmsburg", animal: "Flugfrösche",     group: "Amphibien" },
+      { id: "A7", name: "Harburg (Goldfrösche)",        club: "Harburg",      animal: "Goldfrösche",     group: "Amphibien" },
+      { id: "A8", name: "Harburg (Baumfrösche)",        club: "Harburg",      animal: "Baumfrösche",     group: "Amphibien" },
+      // Gruppe Fische
+      { id: "F1",  name: "Fischbek (Haie)",              club: "Fischbek",     animal: "Haie",            group: "Fische" },
+      { id: "F2",  name: "Fischbek (Rochen)",            club: "Fischbek",     animal: "Rochen",          group: "Fische" },
+      { id: "F3",  name: "Buchholz (Forellen)",          club: "Buchholz",     animal: "Forellen",        group: "Fische" },
+      { id: "F4",  name: "HNT (Clownfische)",            club: "HNT",          animal: "Clownfische",     group: "Fische" },
+      { id: "F5",  name: "Finkenwerder (Schwertfische)", club: "Finkenwerder", animal: "Schwertfische",   group: "Fische" },
+      { id: "F6",  name: "Finkenwerder (Kugelfische)",   club: "Finkenwerder", animal: "Kugelfische",     group: "Fische" },
+      { id: "F7",  name: "Finkenwerder (Seepferdchen)",  club: "Finkenwerder", animal: "Seepferdchen",    group: "Fische" },
+      { id: "F8",  name: "Wilhelmsburg (Hechte)",        club: "Wilhelmsburg", animal: "Hechte",          group: "Fische" },
+      { id: "F9",  name: "Harburg (Piranhas)",           club: "Harburg",      animal: "Piranhas",        group: "Fische" },
+      { id: "F10", name: "Harburg (Lachse)",             club: "Harburg",      animal: "Lachse",          group: "Fische" },
+    ];
+
+    const TEAM_MAP = Object.fromEntries(TEAMS.map(t => [t.name, t]));
+
+    const ROUNDS = [
+      { round: 1,  start: "10:00", end: "10:10", matches: [
+        { field: 1, group: "Amphibien", home: "Finkenwerder (Axolotl)",       away: "Harburg (Goldfrösche)" },
+        { field: 2, group: "Fische",    home: "Fischbek (Haie)",              away: "Harburg (Lachse)" },
+        { field: 3, group: "Fische",    home: "HNT (Clownfische)",            away: "Finkenwerder (Schwertfische)" },
+      ]},
+      { round: 2,  start: "10:15", end: "10:25", matches: [
+        { field: 1, group: "Amphibien", home: "Fischbek (Laubfrösche)",       away: "Wilhelmsburg (Flugfrösche)" },
+        { field: 2, group: "Fische",    home: "Finkenwerder (Kugelfische)",   away: "Harburg (Piranhas)" },
+        { field: 3, group: "Amphibien", home: "Buchholz (Feuersalamander)",   away: "Harburg (Baumfrösche)" },
+      ]},
+      { round: 3,  start: "10:30", end: "10:40", matches: [
+        { field: 1, group: "Amphibien", home: "Fischbek (Springfrösche)",     away: "HNT (Tigersalamander)" },
+        { field: 2, group: "Fische",    home: "Harburg (Lachse)",             away: "Wilhelmsburg (Hechte)" },
+        { field: 3, group: "Fische",    home: "Fischbek (Rochen)",            away: "Finkenwerder (Seepferdchen)" },
+      ]},
+      { round: 4,  start: "10:45", end: "10:55", matches: [
+        { field: 1, group: "Amphibien", home: "Finkenwerder (Axolotl)",       away: "Fischbek (Laubfrösche)" },
+        { field: 2, group: "Fische",    home: "Finkenwerder (Kugelfische)",   away: "Fischbek (Haie)" },
+        { field: 3, group: "Fische",    home: "Buchholz (Forellen)",          away: "Harburg (Piranhas)" },
+      ]},
+      { round: 5,  start: "11:00", end: "11:10", matches: [
+        { field: 1, group: "Amphibien", home: "Harburg (Goldfrösche)",        away: "Wilhelmsburg (Flugfrösche)" },
+        { field: 2, group: "Fische",    home: "Finkenwerder (Schwertfische)", away: "Fischbek (Rochen)" },
+        { field: 3, group: "Amphibien", home: "HNT (Tigersalamander)",        away: "Harburg (Baumfrösche)" },
+      ]},
+      { round: 6,  start: "11:15", end: "11:25", matches: [
+        { field: 1, group: "Amphibien", home: "Buchholz (Feuersalamander)",   away: "Fischbek (Laubfrösche)" },
+        { field: 2, group: "Fische",    home: "Harburg (Lachse)",             away: "Finkenwerder (Seepferdchen)" },
+        { field: 3, group: "Fische",    home: "Fischbek (Haie)",              away: "HNT (Clownfische)" },
+      ]},
+      { round: 7,  start: "11:30", end: "11:40", matches: [
+        { field: 1, group: "Amphibien", home: "Fischbek (Springfrösche)",     away: "Harburg (Goldfrösche)" },
+        { field: 2, group: "Fische",    home: "Buchholz (Forellen)",          away: "Finkenwerder (Schwertfische)" },
+        { field: 3, group: "Amphibien", home: "Wilhelmsburg (Flugfrösche)",   away: "Finkenwerder (Axolotl)" },
+      ]},
+      { round: 8,  start: "11:45", end: "11:55", matches: [
+        { field: 1, group: "Amphibien", home: "Fischbek (Laubfrösche)",       away: "HNT (Tigersalamander)" },
+        { field: 2, group: "Fische",    home: "Wilhelmsburg (Hechte)",        away: "Finkenwerder (Kugelfische)" },
+        { field: 3, group: "Fische",    home: "Harburg (Piranhas)",           away: "Fischbek (Rochen)" },
+      ]},
+      { round: 9,  start: "12:00", end: "12:10", matches: [
+        { field: 1, group: "Amphibien", home: "Wilhelmsburg (Flugfrösche)",   away: "Buchholz (Feuersalamander)" },
+        { field: 2, group: "Fische",    home: "Finkenwerder (Seepferdchen)",  away: "Fischbek (Haie)" },
+        { field: 3, group: "Fische",    home: "Finkenwerder (Schwertfische)", away: "Harburg (Lachse)" },
+      ]},
+      { round: 10, start: "12:15", end: "12:25", matches: [
+        { field: 1, group: "Amphibien", home: "HNT (Tigersalamander)",        away: "Finkenwerder (Axolotl)" },
+        { field: 2, group: "Fische",    home: "Fischbek (Rochen)",            away: "Buchholz (Forellen)" },
+        { field: 3, group: "Amphibien", home: "Harburg (Baumfrösche)",        away: "Fischbek (Springfrösche)" },
+      ]},
+      { round: 11, start: "12:30", end: "12:40", matches: [
+        { field: 1, group: "Amphibien", home: "Harburg (Goldfrösche)",        away: "Buchholz (Feuersalamander)" },
+        { field: 2, group: "Fische",    home: "HNT (Clownfische)",            away: "Finkenwerder (Kugelfische)" },
+        { field: 3, group: "Fische",    home: "Harburg (Piranhas)",           away: "Wilhelmsburg (Hechte)" },
+      ]},
+    ];
+
+    const TEAM_GAMES = {};
+    TEAMS.forEach(t => { TEAM_GAMES[t.name] = []; });
+    ROUNDS.forEach(r => {
+      r.matches.forEach(m => {
+        TEAM_GAMES[m.home].push({ round: r.round, start: r.start, end: r.end, field: m.field, opp: m.away });
+        TEAM_GAMES[m.away].push({ round: r.round, start: r.start, end: r.end, field: m.field, opp: m.home });
+      });
+    });
+
+    let state = { tab: "schedule", group: "all", club: "all", team: "all" };
+
+    const teamSelect = document.getElementById("filter-team");
+    ["Amphibien", "Fische"].forEach(grpName => {
+      const grp = document.createElement("optgroup");
+      grp.label = grpName;
+      TEAMS.filter(t => t.group === grpName).forEach(t => {
+        const opt = document.createElement("option");
+        opt.value = t.name;
+        opt.textContent = t.name;
+        grp.appendChild(opt);
+      });
+      teamSelect.appendChild(grp);
+    });
+
+    function matchIsHighlighted(m) {
+      if (state.team !== "all") return m.home === state.team || m.away === state.team;
+      const groupOk = state.group === "all" || m.group === state.group;
+      const clubOk = state.club === "all" ||
+        TEAM_MAP[m.home].club === state.club ||
+        TEAM_MAP[m.away].club === state.club;
+      return groupOk && clubOk;
+    }
+
+    function hasActiveFilter() {
+      return state.group !== "all" || state.club !== "all" || state.team !== "all";
+    }
+
+    function selectTeam(name) {
+      state.team = (state.team === name) ? "all" : name;
+      teamSelect.value = state.team;
+      render();
+    }
+
+    function badgeHtml(group) {
+      return group === "Amphibien"
+        ? `<span class="inline-block px-1.5 py-0.5 rounded text-xs font-medium bg-[var(--success)]/15 text-[var(--success)]">Amphibien</span>`
+        : `<span class="inline-block px-1.5 py-0.5 rounded text-xs font-medium bg-[var(--primary)]/15 text-[var(--primary)]">Fische</span>`;
+    }
+
+    function formatTeamSpan(fullName) {
+      const t = TEAM_MAP[fullName];
+      return `<span class="font-semibold">${t.club}</span> <span class="font-normal text-[var(--muted-foreground)]">(${t.animal})</span>`;
+    }
+
+    function renderSchedule() {
+      const tbody = document.getElementById("schedule-tbody");
+      tbody.innerHTML = "";
+      const filtering = hasActiveFilter();
+
+      ROUNDS.forEach(r => {
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-[var(--secondary)]/40 transition";
+
+        const tdTime = document.createElement("td");
+        tdTime.className = "py-3 px-3 align-top whitespace-nowrap";
+        tdTime.innerHTML = `
+          <div class="font-semibold tabular-nums text-[var(--foreground)]">Runde ${r.round}</div>
+          <div class="text-xs tabular-nums text-[var(--muted-foreground)]">${r.start} – ${r.end}</div>
+        `;
+        tr.appendChild(tdTime);
+
+        r.matches.forEach(m => {
+          const td = document.createElement("td");
+          td.className = "py-2.5 px-3 align-top";
+          const active = matchIsHighlighted(m);
+          const isTeamMatch = state.team !== "all" && (m.home === state.team || m.away === state.team);
+
+          const cardClasses = isTeamMatch
+            ? "rounded-lg p-2 border-2 border-[var(--primary)] bg-[var(--primary)]/10"
+            : filtering && !active
+              ? "rounded-lg p-2 border border-transparent opacity-30"
+              : "rounded-lg p-2 border border-[var(--border)] bg-[var(--background)]/60";
+
+          const badge = m.field === 3 ? `<div class="mb-1">${badgeHtml(m.group)}</div>` : "";
+          const homeCls = state.team === m.home ? "font-bold text-[var(--primary)] underline" : "hover:text-[var(--primary)]";
+          const awayCls = state.team === m.away ? "font-bold text-[var(--primary)] underline" : "hover:text-[var(--primary)]";
+
+          td.innerHTML = `
+            <div class="${cardClasses}">
+              ${badge}
+              <div class="flex flex-col gap-0.5 text-xs sm:text-sm leading-snug">
+                <button data-team="${m.home}" class="team-click text-left cursor-pointer ${homeCls}">${formatTeamSpan(m.home)}</button>
+                <div class="text-xs text-[var(--muted-foreground)]">gegen</div>
+                <button data-team="${m.away}" class="team-click text-left cursor-pointer ${awayCls}">${formatTeamSpan(m.away)}</button>
+              </div>
+            </div>
+          `;
+          tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll(".team-click").forEach(btn => {
+        btn.addEventListener("click", () => selectTeam(btn.dataset.team));
+      });
+    }
+
+    function renderTeams() {
+      const grid = document.getElementById("teams-grid");
+      grid.innerHTML = "";
+      const filtered = TEAMS.filter(t => {
+        if (state.team !== "all") return t.name === state.team;
+        if (state.group !== "all" && t.group !== state.group) return false;
+        if (state.club !== "all" && t.club !== state.club) return false;
+        return true;
+      });
+
+      filtered.forEach(t => {
+        const games = TEAM_GAMES[t.name];
+
+        const card = document.createElement("div");
+        card.className = "bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 print-card";
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-semibold text-sm text-[var(--foreground)]">${t.name}</h3>
+            ${badgeHtml(t.group)}
+          </div>
+          <div class="divide-y divide-[var(--border)] text-xs">
+            ${games.map(g => `
+              <div class="py-1.5 flex items-center justify-between gap-2">
+                <div class="tabular-nums text-[var(--muted-foreground)] whitespace-nowrap">
+                  <span class="font-medium text-[var(--foreground)]">${g.start}</span> (R${g.round}, F${g.field})
+                </div>
+                <div class="text-right truncate">
+                  <span class="text-[var(--muted-foreground)]">vs.</span>
+                  <span class="text-[var(--foreground)]">${formatTeamSpan(g.opp)}</span>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderClubs() {
+      const grid = document.getElementById("clubs-grid");
+      grid.innerHTML = "";
+      CLUB_ORDER.forEach(club => {
+        const cTeams = TEAMS.filter(t => t.club === club);
+
+        const card = document.createElement("div");
+        card.className = "bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 print-card";
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-base text-[var(--foreground)]">${club}</h3>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">${cTeams.length} Teams</span>
+          </div>
+          <div class="space-y-1.5">
+            ${cTeams.map(t => `
+              <button data-team="${t.name}" class="club-team-btn w-full text-left px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] transition flex items-center justify-between gap-2 text-xs cursor-pointer">
+                <span class="font-medium text-[var(--foreground)]">${t.name}</span>
+                ${badgeHtml(t.group)}
+              </button>
+            `).join("")}
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      grid.querySelectorAll(".club-team-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.team = btn.dataset.team;
+          state.tab = "schedule";
+          teamSelect.value = state.team;
+          render();
+        });
+      });
+    }
+
+    function render() {
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === state.tab;
+        btn.className = active
+          ? "tab-btn px-3 py-1.5 rounded-md bg-[var(--card)] text-[var(--foreground)] shadow-sm transition cursor-pointer"
+          : "tab-btn px-3 py-1.5 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer";
+      });
+      document.getElementById("view-schedule").classList.toggle("hidden", state.tab !== "schedule");
+      document.getElementById("view-teams").classList.toggle("hidden", state.tab !== "teams");
+      document.getElementById("view-clubs").classList.toggle("hidden", state.tab !== "clubs");
+      document.getElementById("btn-reset").classList.toggle("hidden", !hasActiveFilter());
+
+      const banner = document.getElementById("team-banner");
+      if (state.team !== "all") {
+        const t = TEAM_MAP[state.team];
+        const gs = TEAM_GAMES[state.team];
+        document.getElementById("team-banner-text").textContent =
+          `${t.name} (${t.group}): ` + gs.map(g => `${g.start} F${g.field} vs. ${g.opp}`).join(" · ");
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+
+      renderSchedule();
+      renderTeams();
+      renderClubs();
+    }
+
+    // --- Pure-JS A4 Vector PDF Builder (WinAnsi German umlauts, zero external deps) ---
+    function pdfEscape(str) {
+      let out = "";
+      for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        if (str[i] === "\\" || str[i] === "(" || str[i] === ")") {
+          out += "\\" + str[i];
+        } else if (c === 0x2013) {
+          out += "\\226";
+        } else if (c === 0x00B7) {
+          out += "\\267";
+        } else if (c >= 128 && c <= 255) {
+          out += "\\" + c.toString(8).padStart(3, "0");
+        } else if (c < 128) {
+          out += str[i];
+        } else {
+          out += "-";
+        }
+      }
+      return out;
+    }
+
+    function assemblePdf(pageStreams) {
+      const W = 595.28, H = 841.89;
+      const n = pageStreams.length;
+      const objs = [];
+      const kids = [];
+      for (let i = 0; i < n; i++) kids.push(`${5 + 2 * i} 0 R`);
+      objs.push("1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj");
+      objs.push(`2 0 obj << /Type /Pages /Kids [${kids.join(" ")}] /Count ${n} >> endobj`);
+      objs.push("3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj");
+      objs.push("4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >> endobj");
+      pageStreams.forEach((st, i) => {
+        const pId = 5 + 2 * i;
+        const cId = 6 + 2 * i;
+        objs.push(`${pId} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${cId} 0 R >> endobj`);
+        objs.push(`${cId} 0 obj << /Length ${st.length} >> stream\n${st}\nendstream endobj`);
+      });
+
+      let pdf = "%PDF-1.4\n";
+      const offsets = [0];
+      objs.forEach(o => { offsets.push(pdf.length); pdf += o + "\n"; });
+      const xrefPos = pdf.length;
+      pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+      for (let i = 1; i <= objs.length; i++) pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+      pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+      return new Blob([pdf], { type: "application/pdf" });
+    }
+
+    function makeCanvas() {
+      const ops = [];
+      return {
+        ops,
+        txt(x, y, s, size = 9, bold = false, rgb = [0.06, 0.09, 0.16]) {
+          ops.push(`BT /${bold ? "F2" : "F1"} ${size} Tf ${rgb[0]} ${rgb[1]} ${rgb[2]} rg ${x.toFixed(2)} ${y.toFixed(2)} Td (${pdfEscape(s)}) Tj ET`);
+        },
+        rect(x, y, w, h, fillRgb, strokeRgb = null, lw = 0.6) {
+          ops.push("q");
+          if (fillRgb) ops.push(`${fillRgb[0]} ${fillRgb[1]} ${fillRgb[2]} rg`);
+          if (strokeRgb) ops.push(`${lw} w ${strokeRgb[0]} ${strokeRgb[1]} ${strokeRgb[2]} RG`);
+          ops.push(`${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re ${fillRgb && strokeRgb ? "B" : fillRgb ? "f" : "S"}`);
+          ops.push("Q");
+        },
+        str() { return ops.join("\n"); }
+      };
+    }
+
+    function buildSpielplanPdf() {
+      const W = 595.28, H = 841.89, M = 28;
+      // Page 1: Schedule (11 rounds)
+      const p1 = makeCanvas();
+      p1.txt(M, H - 40, "Turnier-Spielplan", 17.5, true);
+      p1.txt(W - M - 235, H - 32, "10:00 – 12:30 Uhr (Ende 12:40) · 11 Runden · 33 Spiele", 8.4, true, [0.1, 0.15, 0.25]);
+      p1.txt(W - M - 235, H - 44, "3 Felder · Anwurf alle 15 Min. · Spieldauer 10 Min.", 8.1, false, [0.35, 0.42, 0.5]);
+      p1.rect(M, H - 50, W - 2 * M, 1.8, [0.12, 0.16, 0.23]);
+
+      const colW = [76, 154.4, 154.4, 154.4];
+      const colX = [M, M + colW[0], M + colW[0] + colW[1], M + colW[0] + colW[1] + colW[2]];
+      let y = H - 58;
+      const headH = 21;
+      p1.rect(M, y - headH, W - 2 * M, headH, [0.95, 0.96, 0.98], [0.8, 0.84, 0.88]);
+      for (let i = 1; i < 4; i++) p1.rect(colX[i], y - headH, 0.5, headH, [0.8, 0.84, 0.88]);
+      p1.txt(colX[0] + 10, y - 14, "Runde / Zeit", 8.6, true);
+      p1.txt(colX[1] + 8, y - 14, "Feld 1  (Amphibien)", 8.6, true, [0.02, 0.45, 0.3]);
+      p1.txt(colX[2] + 8, y - 14, "Feld 2  (Fische)", 8.6, true, [0.01, 0.4, 0.65]);
+      p1.txt(colX[3] + 8, y - 14, "Feld 3  (Wechselnd)", 8.6, true);
+      y -= headH;
+
+      const rowH = 51.5;
+      ROUNDS.forEach((r, idx) => {
+        const bg = idx % 2 === 1 ? [0.975, 0.98, 0.99] : [1, 1, 1];
+        p1.rect(M, y - rowH, W - 2 * M, rowH, bg, [0.8, 0.84, 0.88]);
+        for (let i = 1; i < 4; i++) p1.rect(colX[i], y - rowH, 0.5, rowH, [0.8, 0.84, 0.88]);
+
+        p1.txt(colX[0] + 14, y - 20.5, `Runde ${r.round}`, 9.1, true);
+        p1.txt(colX[0] + 11, y - 33, `${r.start} – ${r.end}`, 7.9, false, [0.32, 0.38, 0.46]);
+
+        r.matches.forEach((m, fi) => {
+          const x = colX[fi + 1];
+          const isA = m.group === "Amphibien";
+          const bar = isA ? [0.02, 0.59, 0.41] : [0.01, 0.52, 0.78];
+          p1.rect(x + 4, y - rowH + 5, 2.5, rowH - 10, bar);
+          if (fi === 2) {
+            p1.rect(x + colW[3] - 46, y - 13, 41, 10, isA ? [0.82, 0.98, 0.9] : [0.88, 0.95, 1]);
+            p1.txt(x + colW[3] - (isA ? 43 : 37), y - 10.4, m.group, 6.2, true, isA ? [0.02, 0.37, 0.27] : [0.03, 0.35, 0.52]);
+          }
+          const ht = TEAM_MAP[m.home], at = TEAM_MAP[m.away];
+          p1.txt(x + 11, y - 15.5, ht.club, 8.3, true);
+          p1.txt(x + 11, y - 24, `(${ht.animal})`, 7.2, false, [0.35, 0.41, 0.5]);
+          p1.txt(x + 11, y - 32.5, "gegen", 6.2, false, [0.58, 0.64, 0.72]);
+          p1.txt(x + 11, y - 42, `${at.club} (${at.animal})`, 7.6, true);
+        });
+        y -= rowH;
+      });
+
+      y -= 8;
+      const legH = 104;
+      p1.rect(M, y - legH, W - 2 * M, legH, [0.97, 0.98, 0.99], [0.8, 0.84, 0.88]);
+      const amph = TEAMS.filter(t => t.group === "Amphibien");
+      const fish = TEAMS.filter(t => t.group === "Fische");
+      p1.txt(M + 10, y - 15, "Amphibien (8 Mannschaften)", 8.6, true, [0.02, 0.45, 0.3]);
+      amph.forEach((t, i) => {
+        p1.txt(M + 10 + (i % 2) * 124, y - 30 - Math.floor(i / 2) * 14, t.name, 7, false, [0.15, 0.2, 0.28]);
+      });
+      const fx = M + 266;
+      p1.txt(fx, y - 15, "Fische (10 Mannschaften)", 8.6, true, [0.01, 0.4, 0.65]);
+      fish.forEach((t, i) => {
+        p1.txt(fx + (i % 2) * 136, y - 30 - Math.floor(i / 2) * 14, t.name, 7, false, [0.15, 0.2, 0.28]);
+      });
+      p1.txt(M, 20, "Keine Vereinsduelle · Nur Spiele innerhalb derselben Gruppe · Mindestens 1 Spiel Pause pro Mannschaft", 7.2, false, [0.4, 0.46, 0.54]);
+      p1.txt(W - M - 88, 20, "Seite 1 / 2 · Spielplan", 7.2, false, [0.4, 0.46, 0.54]);
+
+      // Page 2: Team Cards
+      const p2 = makeCanvas();
+      p2.txt(M, H - 42, "Mannschafts-Spielpläne (Einzelübersicht)", 15, true);
+      p2.txt(W - M - 185, H - 34, "18 Mannschaften · 8 Amphibien & 10 Fische", 8.2, true, [0.1, 0.15, 0.25]);
+      p2.txt(W - M - 185, H - 46, "Zum Aushängen oder Ausschneiden", 8, false, [0.35, 0.42, 0.5]);
+      p2.rect(M, H - 52, W - 2 * M, 1.8, [0.12, 0.16, 0.23]);
+
+      const cols = 3, gapX = 10, gapY = 10;
+      const cardW = (W - 2 * M - (cols - 1) * gapX) / cols;
+      const cardH = 113;
+
+      TEAMS.forEach((t, idx) => {
+        const col = idx % cols, row = Math.floor(idx / cols);
+        const x = M + col * (cardW + gapX);
+        const topY = H - 62 - row * (cardH + gapY);
+        const isA = t.group === "Amphibien";
+        const accent = isA ? [0.02, 0.59, 0.41] : [0.01, 0.52, 0.78];
+
+        p2.rect(x, topY - cardH, cardW, cardH, [1, 1, 1], [0.8, 0.84, 0.88]);
+        p2.rect(x, topY - 3, cardW, 3, accent);
+
+        const gs = TEAM_GAMES[t.name];
+        p2.txt(x + 7, topY - 15, t.name, 7.8, true);
+        p2.txt(x + 7, topY - 25, `${gs.length} Spiele`, 7.1, false, [0.4, 0.46, 0.54]);
+        p2.rect(x + cardW - 44, topY - 27, 38, 10, isA ? [0.82, 0.98, 0.9] : [0.88, 0.95, 1]);
+        p2.txt(x + cardW - (isA ? 41 : 35), topY - 24.3, t.group, 6.2, true, isA ? [0.02, 0.37, 0.27] : [0.03, 0.35, 0.52]);
+        p2.rect(x + 6, topY - 31, cardW - 12, 0.5, [0.88, 0.9, 0.93]);
+
+        gs.forEach((g, gi) => {
+          const gy = topY - 44 - gi * 18;
+          p2.txt(x + 7, gy, g.start, 7.4, true);
+          p2.txt(x + 31, gy, `F${g.field}`, 7.2, true, [0.3, 0.36, 0.44]);
+          p2.txt(x + 44, gy, g.opp, 6.8, false, [0.1, 0.14, 0.2]);
+        });
+      });
+
+      p2.txt(M, 22, "F1 = Feld 1 · F2 = Feld 2 · F3 = Feld 3 · Spieldauer 10 Min., Anwurf alle 15 Min.", 7.3, false, [0.4, 0.46, 0.54]);
+      p2.txt(W - M - 95, 22, "Seite 2 / 2 · Einzelpläne", 7.3, false, [0.4, 0.46, 0.54]);
+
+      return assemblePdf([p1.str(), p2.str()]);
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // Events
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => { state.tab = btn.dataset.tab; render(); });
+    });
+    document.getElementById("filter-group").addEventListener("change", e => {
+      state.group = e.target.value; state.team = "all"; teamSelect.value = "all"; render();
+    });
+    document.getElementById("filter-club").addEventListener("change", e => {
+      state.club = e.target.value; state.team = "all"; teamSelect.value = "all"; render();
+    });
+    teamSelect.addEventListener("change", e => { state.team = e.target.value; render(); });
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      state.group = "all"; state.club = "all"; state.team = "all";
+      document.getElementById("filter-group").value = "all";
+      document.getElementById("filter-club").value = "all";
+      teamSelect.value = "all";
+      render();
+    });
+    document.getElementById("btn-print").addEventListener("click", () => window.print());
+    document.getElementById("btn-pdf-plan").addEventListener("click", () => {
+      downloadBlob(buildSpielplanPdf(), "spielplan_amphibien_fische.pdf");
+    });
+    document.getElementById("btn-csv").addEventListener("click", () => {
+      const rows = [["Runde", "Anwurf", "Ende", "Feld", "Gruppe", "Team 1", "Team 2"]];
+      ROUNDS.forEach(r => {
+        r.matches.forEach(m => {
+          rows.push([r.round, r.start, r.end, "Feld " + m.field, m.group, m.home, m.away]);
+        });
+      });
+      const csv = "\uFEFF" + rows.map(row => row.join(";")).join("\n");
+      downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8;" }), "spielplan_amphibien_fische.csv");
+    });
+
+    render();
+  </script>
+</body>
+</html>
