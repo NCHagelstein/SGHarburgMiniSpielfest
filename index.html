@@ -17,7 +17,12 @@
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen p-4 sm:p-6">
-  <div class="max-w-6xl mx-auto space-y-4">
+  <div id="archived-message" class="hidden min-h-[70vh] flex items-center justify-center text-center px-4">
+    <p class="text-xl sm:text-2xl font-semibold text-[var(--foreground)]">
+      Vielen Dank für die Teilnahme. Bis nächstes Jahr!
+    </p>
+  </div>
+  <div id="app" class="hidden max-w-6xl mx-auto space-y-4">
     <!-- Header -->
     <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[var(--border)]">
       <div class="space-y-1">
@@ -140,6 +145,17 @@
   </div>
 
   <script>
+    (function () {
+      const CUTOFF = new Date(2026, 11, 7, 0, 0, 0); // 7.12.2026 00:00 (Ortszeit)
+      if (new Date() >= CUTOFF) {
+        const app = document.getElementById("app");
+        if (app) app.remove();
+        document.title = "Vielen Dank für die Teilnahme";
+        document.getElementById("archived-message").classList.remove("hidden");
+        return;
+      }
+      document.getElementById("app").classList.remove("hidden");
+
     const CLUB_ORDER = ["Fischbek", "Buchholz", "HNT", "Finkenwerder", "Wilhelmsburg", "Harburg"];
 
     const TEAMS = [
@@ -651,6 +667,7 @@
     });
 
     render();
+    })();
   </script>
 </body>
 </html>
